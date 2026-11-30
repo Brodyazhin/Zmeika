@@ -1,4 +1,5 @@
 import flet as ft
+import flet.canvas as cv  # <-- Важное дополнение: импортируем модуль для рисования
 
 # --- НАСТРОЙКИ ИГРЫ ---
 CELL_SIZE = 20       # Размер одной клетки в пикселях
@@ -7,28 +8,23 @@ CANVAS_SIZE = CELL_SIZE * GRID_SIZE # Размер холста (300x300)
 
 def main(page: ft.Page):
     page.title = "Змейка"
-    # Убираем отступы по краям экрана
     page.padding = 0
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
-    # Начальные координаты змейки (список из 3-х сегментов)
-    # Первый элемент - голова, остальные - тело
+    # Начальные координаты змейки (голова и тело)
     snake = [(7, 7), (7, 8), (7, 9)] 
-    
-    # Координаты еды
     food = (4, 4)
 
-    # Создаем холст (Canvas)
-    canvas = ft.Canvas(width=CANVAS_SIZE, height=CANVAS_SIZE)
+    # Создаем холст, используя cv.Canvas
+    canvas = cv.Canvas(width=CANVAS_SIZE, height=CANVAS_SIZE)
     
-    # Функция для отрисовки всего на холсте
     def draw():
-        canvas.shapes.clear() # Очищаем холст перед новой отрисовкой
+        canvas.shapes.clear() # Очищаем холст
         
-        # 1. Рисуем еду (красный квадрат)
+        # 1. Рисуем еду (используем cv.Rect)
         canvas.shapes.append(
-            ft.canvas.Rect(
+            cv.Rect(
                 x=food[0] * CELL_SIZE, 
                 y=food[1] * CELL_SIZE, 
                 width=CELL_SIZE, 
@@ -37,11 +33,11 @@ def main(page: ft.Page):
             )
         )
         
-        # 2. Рисуем змейку (зеленые квадраты)
+        # 2. Рисуем змейку
         for segment in snake:
             x, y = segment
             canvas.shapes.append(
-                ft.canvas.Rect(
+                cv.Rect(
                     x=x * CELL_SIZE, 
                     y=y * CELL_SIZE, 
                     width=CELL_SIZE, 
@@ -50,9 +46,8 @@ def main(page: ft.Page):
                 )
             )
         
-        page.update() # Обновляем экран, чтобы увидеть изменения
+        page.update()
 
-    # Добавляем холст на страницу и рисуем первый кадр
     page.add(canvas)
     draw()
 
