@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+env:
+  FLET_CLI_NO_RICH_OUTPUT: "1" # Отключает красивое форматирование вывода
+  PYTHONUTF8: "1"              # Принудительно включает кодировку UTF-8
+
 jobs:
   build:
     runs-on: ubuntu-latest
