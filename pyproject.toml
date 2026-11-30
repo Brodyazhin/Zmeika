@@ -3,7 +3,7 @@ name = "zmeika"
 version = "0.1.0"
 description = "Игра Змейка на Flet"
 dependencies = [
-    "flet==0.24.1",
+    "flet",
 ]
 
 [tool.flet]
