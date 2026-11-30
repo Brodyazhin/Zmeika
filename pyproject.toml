@@ -3,8 +3,9 @@ name = "zmeika"
 version = "0.1.0"
 description = "Игра Змейка на Flet"
 dependencies = [
-    "flet[all]==0.25.0",
+    "flet==0.24.1",
 ]
 
 [tool.flet]
 product = "Змейка"
+org = "com.example"
