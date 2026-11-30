@@ -12,18 +12,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Build APK with Flet Action
+        uses: flet-dev/flet-build-action@v1
         with:
-          python-version: '3.11'
-
-      - name: Install Flet
-        run: |
-          python -m pip install --upgrade pip
-          pip install flet==0.24.1
-
-      - name: Build APK
-        run: flet build apk --yes
+          target: apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
