@@ -3,8 +3,7 @@ name = "zmeika"
 version = "0.1.0"
 description = "Игра Змейка на Flet"
 dependencies = [
-    "pip",
-    "flet[all]==0.25.0",
+    "flet==0.25.0",
 ]
 
 [tool.flet]
