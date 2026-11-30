@@ -11,6 +11,7 @@ CANVAS_SIZE = CELL_SIZE * GRID_SIZE
 def main(page: ft.Page):
     page.title = "Змейка"
     page.padding = 0
+    page.bgcolor = ft.Colors.BLACK # <-- Задаем черный фон для всей страницы
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
@@ -31,10 +32,11 @@ def main(page: ft.Page):
     score_text = ft.Text(f"Очки: {score}", size=20, color=ft.Colors.WHITE)
     game_over_text = ft.Text("ИГРА ОКОНЧЕНА!", size=30, color=ft.Colors.RED, weight=ft.FontWeight.BOLD, visible=False)
     
-    # 🔄 ЗАМЕНА: ft.ElevatedButton -> ft.Button
-    restart_btn = ft.Button("Играть снова", visible=False)
+    # Используем FilledButton (современная замена ElevatedButton)
+    restart_btn = ft.FilledButton("Играть снова", visible=False)
     
-    canvas = cv.Canvas(width=CANVAS_SIZE, height=CANVAS_SIZE, bgcolor=ft.Colors.BLACK)
+    # Убрали bgcolor из Canvas
+    canvas = cv.Canvas(width=CANVAS_SIZE, height=CANVAS_SIZE)
 
     def draw():
         canvas.shapes.clear() 
