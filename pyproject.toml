@@ -1,0 +1,10 @@
+[project]
+name = "zmeika"
+version = "0.1.0"
+description = "Игра Змейка на Flet"
+dependencies = [
+    "flet==0.21.2",
+]
+
+[tool.flet]
+product = "Змейка"
