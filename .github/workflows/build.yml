@@ -12,13 +12,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Build APK with Flet Action
+      - name: Build APK
+        id: build
         uses: flet-dev/flet-build-action@v1
         with:
           target: apk
+          # Указываем версии Python, как в официальном примере
+          runner-python-version: "3.12"
+          bundled-python-version: "3.12"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: snake-apk
-          path: build/apk/*.apk
+          # Берем путь к архиву из вывода самого действия
+          path: ${{ steps.build.outputs.archive-path }}
+          # Важно: отключаем дополнительное архивирование
+          archive: false
