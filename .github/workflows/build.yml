@@ -5,10 +5,6 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-env:
-  FLET_CLI_NO_RICH_OUTPUT: "1" # Отключает красивое форматирование вывода
-  PYTHONUTF8: "1"              # Принудительно включает кодировку UTF-8
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,10 +17,13 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install Flet and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install 'flet[all]'
+
       - name: Build APK
-        uses: flet-dev/flet-build-action@v1
-        with:
-          target: apk
+        run: flet build apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
