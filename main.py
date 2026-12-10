@@ -21,7 +21,7 @@ def main(page: ft.Page):
     is_game_over = False
     food = (0, 0)
     game_task = None
-    cell_size = 20 # Временное значение, пересчитается при старте
+    cell_size = 20 
 
     def reset_game_state():
         nonlocal snake, direction, score, is_game_over, food
@@ -43,14 +43,10 @@ def main(page: ft.Page):
 
     # --- АДАПТИВНЫЙ РАЗМЕР ПОЛЯ ---
     def calculate_canvas_size():
-        # Оставляем место под AppBar (~60px) и блок управления (~250px)
         available_width = (page.width or 400) - 40
         available_height = (page.height or 800) - 60 - 250
         
-        # Берем минимальную сторону, чтобы поле было квадратным
         min_side = min(available_width, available_height)
-        
-        # Вычисляем размер клетки (минимум 10 пикселей, чтобы поле не сжалось в точку)
         calculated_cell = max(10, int(min_side // GRID_SIZE))
         return calculated_cell, calculated_cell * GRID_SIZE
 
@@ -87,7 +83,8 @@ def main(page: ft.Page):
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             expand=True
         )
-        page.add(ft.Container(content=settings_ui, alignment=ft.alignment.center))
+        # ИСПРАВЛЕНО: ft.alignment.center -> ft.Alignment.CENTER
+        page.add(ft.Container(content=settings_ui, alignment=ft.Alignment.CENTER))
         page.update()
 
     # ==========================================
@@ -112,13 +109,14 @@ def main(page: ft.Page):
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         )
         
-        page.add(ft.Container(content=menu_ui, alignment=ft.alignment.center, expand=True))
+        # ИСПРАВЛЕНО: ft.alignment.center -> ft.Alignment.CENTER
+        page.add(ft.Container(content=menu_ui, alignment=ft.Alignment.CENTER, expand=True))
         page.update()
 
     # ==========================================
     # ИГРОВОЙ ЭКРАН
     # ==========================================
-    canvas = cv.Canvas(width=100, height=100) # Пока пустой, размер зададим позже
+    canvas = cv.Canvas(width=100, height=100) 
     
     canvas_container = ft.Container(
         content=canvas,
@@ -229,14 +227,16 @@ def main(page: ft.Page):
             title=ft.Text("Змейка"),
             center_title=True,
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
-            actions=[ft.Text(f"Очки: 0", size=18, weight=ft.FontWeight.BOLD, margin=ft.margin.only(right=20))],
+            # ИСПРАВЛЕНО: ft.margin.only -> ft.Margin.only
+            actions=[ft.Text(f"Очки: 0", size=18, weight=ft.FontWeight.BOLD, margin=ft.Margin.only(right=20))],
         )
         
         gesture_detector = ft.GestureDetector(content=canvas, on_pan_update=on_pan_update)
         
         # 🎮 БЛОК ЭКРАННОГО УПРАВЛЕНИЯ (D-PAD)
+        # Используем RoundedRectangleBorder для совместимости
         btn_style = ft.ButtonStyle(
-            shape=ft.CircleBorder(),
+            shape=ft.RoundedRectangleBorder(radius=50),
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
             padding=15,
         )
@@ -247,7 +247,7 @@ def main(page: ft.Page):
                 ft.Row(
                     [
                         ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_LEFT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(-1, 0)),
-                        ft.Container(width=20), # Отступ между кнопками
+                        ft.Container(width=20),
                         ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_RIGHT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(1, 0))
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
@@ -256,14 +256,15 @@ def main(page: ft.Page):
                 ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_DOWN, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, 1)),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
-            spacing=0 # Убираем отступы между строками крестовины
+            spacing=0
         )
         
-        # Собираем экран: Игра сверху, Управление снизу
         game_ui = ft.Column(
             [
-                ft.Container(content=gesture_detector, alignment=ft.alignment.center, expand=True),
-                ft.Container(content=dpad, margin=ft.margin.only(bottom=30, top=10))
+                # ИСПРАВЛЕНО: ft.alignment.center -> ft.Alignment.CENTER
+                ft.Container(content=gesture_detector, alignment=ft.Alignment.CENTER, expand=True),
+                # ИСПРАВЛЕНО: ft.margin.only -> ft.Margin.only
+                ft.Container(content=dpad, margin=ft.Margin.only(bottom=30, top=10))
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             expand=True
