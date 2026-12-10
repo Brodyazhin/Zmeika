@@ -4,62 +4,67 @@ import asyncio
 import random
 
 # --- НАСТРОЙКИ ИГРЫ ---
-CELL_SIZE = 20       
-GRID_SIZE = 15       
-CANVAS_SIZE = CELL_SIZE * GRID_SIZE 
+GRID_SIZE = 15       # Количество клеток
 
 def main(page: ft.Page):
     page.title = "Змейка"
     page.padding = 0
     
-    # Настройки по умолчанию
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = ft.Colors.BLACK
     sound_enabled = True
 
     # --- СОСТОЯНИЕ ИГРЫ ---
-    snake = [(7, 7), (7, 8), (7, 9)] 
-    direction = (0, -1) 
+    snake = []
+    direction = (1, 0) 
     score = 0
     is_game_over = False
-    food = (4, 4)
+    food = (0, 0)
     game_task = None
+    cell_size = 20 # Временное значение, пересчитается при старте
 
-    def get_new_food():
+    def reset_game_state():
+        nonlocal snake, direction, score, is_game_over, food
+        start_x = GRID_SIZE // 2
+        start_y = GRID_SIZE // 2
+        snake = [(start_x, start_y), (start_x - 1, start_y), (start_x - 2, start_y)]
+        direction = (1, 0)
+        score = 0
+        is_game_over = False
+        generate_food()
+
+    def generate_food():
+        nonlocal food
         while True:
             new_food = (random.randint(0, GRID_SIZE - 1), random.randint(0, GRID_SIZE - 1))
             if new_food not in snake:
-                return new_food
+                food = new_food
+                break
 
-    # ==========================================
-    # 1. ЭКРАН НАСТРОЕК
-    # ==========================================
-    def open_settings(e):
-        def close_settings(e):
-            nonlocal sound_enabled  # Сохраняем значение переключателя
-            sound_enabled = sound_switch.value
-            dialog.open = False
-            page.update()
-            
-        sound_switch = ft.Switch(label="Звуковые эффекты (в будущем)", value=sound_enabled)
+    # --- АДАПТИВНЫЙ РАЗМЕР ПОЛЯ ---
+    def calculate_canvas_size():
+        # Оставляем место под AppBar (~60px) и блок управления (~250px)
+        available_width = (page.width or 400) - 40
+        available_height = (page.height or 800) - 60 - 250
         
-        dialog = ft.AlertDialog(
-            title=ft.Text("Настройки"),
-            content=ft.Column([sound_switch], tight=True),
-            actions=[ft.TextButton("Закрыть", on_click=close_settings)],
-            actions_alignment=ft.MainAxisAlignment.END,
-        )
-        page.overlay.append(dialog)
-        dialog.open = True
-        page.update()
+        # Берем минимальную сторону, чтобы поле было квадратным
+        min_side = min(available_width, available_height)
+        
+        # Вычисляем размер клетки (минимум 10 пикселей, чтобы поле не сжалось в точку)
+        calculated_cell = max(10, int(min_side // GRID_SIZE))
+        return calculated_cell, calculated_cell * GRID_SIZE
 
     # ==========================================
-    # 2. ГЛАВНОЕ МЕНЮ
+    # ЭКРАН НАСТРОЕК
     # ==========================================
-    def show_menu():
+    def show_settings(e=None):
         page.controls.clear()
-        page.on_keyboard_event = None 
+        page.appbar = None
         
+        def toggle_sound(e):
+            nonlocal sound_enabled
+            sound_enabled = e.control.value
+
         def toggle_theme(e):
             if page.theme_mode == ft.ThemeMode.DARK:
                 page.theme_mode = ft.ThemeMode.LIGHT
@@ -67,69 +72,83 @@ def main(page: ft.Page):
             else:
                 page.theme_mode = ft.ThemeMode.DARK
                 page.bgcolor = ft.Colors.BLACK
-            show_menu() 
+            show_settings() 
 
-        menu_view = ft.Column(
+        settings_ui = ft.Column(
             [
-                ft.Text("ЗМЕЙКА", size=50, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN),
-                ft.FilledButton("Играть", on_click=lambda _: start_game(), width=200, height=50),
-                ft.OutlinedButton("Настройки", on_click=open_settings, width=200, height=50),
-                ft.IconButton(
-                    icon=ft.Icons.LIGHT_MODE if page.theme_mode == ft.ThemeMode.DARK else ft.Icons.DARK_MODE,
-                    icon_size=30,
-                    on_click=toggle_theme,
-                )
+                ft.Text("Настройки", size=40, weight=ft.FontWeight.BOLD),
+                ft.Container(height=20),
+                ft.Switch(label="Звуковые эффекты (заглушка)", value=sound_enabled, on_change=toggle_sound),
+                ft.Switch(label="Темная тема", value=(page.theme_mode == ft.ThemeMode.DARK), on_change=toggle_theme),
+                ft.Container(height=40),
+                ft.FilledButton("Назад в меню", on_click=show_menu, width=200, height=50)
             ],
             alignment=ft.MainAxisAlignment.CENTER,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            expand=True,
+            expand=True
         )
-        page.add(menu_view)
+        page.add(ft.Container(content=settings_ui, alignment=ft.alignment.center))
         page.update()
 
     # ==========================================
-    # 3. ИГРОВОЕ ПОЛЕ И ЛОГИКА
+    # ГЛАВНОЕ МЕНЮ
     # ==========================================
-    score_text = ft.Text(f"Очки: {score}", size=20)
-    game_over_text = ft.Text("ИГРА ОКОНЧЕНА!", size=30, color=ft.Colors.RED, weight=ft.FontWeight.BOLD, visible=False)
+    def show_menu(e=None):
+        page.controls.clear()
+        page.appbar = None 
+        page.on_keyboard_event = None 
+        
+        if game_task and not game_task.done():
+            game_task.cancel()
+
+        menu_ui = ft.Column(
+            [
+                ft.Text("ЗМЕЙКА", size=60, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN, style=ft.TextStyle(letter_spacing=5)),
+                ft.Container(height=30),
+                ft.FilledButton("Играть", on_click=lambda _: show_game(), width=220, height=60, style=ft.ButtonStyle(text_style=ft.TextStyle(size=20))),
+                ft.OutlinedButton("Настройки", on_click=show_settings, width=220, height=60),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        
+        page.add(ft.Container(content=menu_ui, alignment=ft.alignment.center, expand=True))
+        page.update()
+
+    # ==========================================
+    # ИГРОВОЙ ЭКРАН
+    # ==========================================
+    canvas = cv.Canvas(width=100, height=100) # Пока пустой, размер зададим позже
     
-    canvas = cv.Canvas(width=CANVAS_SIZE, height=CANVAS_SIZE)
-    
-    # 🎨 ОФОРМЛЕНИЕ ИГРОВОГО ПОЛЯ (Исправлено на ft.Border.all)
     canvas_container = ft.Container(
         content=canvas,
-        border=ft.Border.all(3, ft.Colors.GREEN_400), 
-        border_radius=10,                             
-        padding=5,                                    
+        border=ft.Border.all(3, ft.Colors.GREEN_400),
+        border_radius=10,
+        padding=5,
         bgcolor=ft.Colors.BLACK,
-        shadow=ft.BoxShadow(
-            spread_radius=1,
-            blur_radius=10,
-            color=ft.Colors.with_opacity(0.4, ft.Colors.GREEN_400),
-        )
+        shadow=ft.BoxShadow(spread_radius=1, blur_radius=15, color=ft.Colors.with_opacity(0.5, ft.Colors.GREEN_400))
     )
 
     def draw():
         canvas.shapes.clear() 
         
         canvas.shapes.append(
-            cv.Rect(x=food[0] * CELL_SIZE, y=food[1] * CELL_SIZE, width=CELL_SIZE, height=CELL_SIZE, paint=ft.Paint(color=ft.Colors.RED))
+            cv.Rect(x=food[0] * cell_size, y=food[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=ft.Colors.RED))
         )
-        
         for i, segment in enumerate(snake):
             color = ft.Colors.GREEN_400 if i == 0 else ft.Colors.GREEN
             canvas.shapes.append(
-                cv.Rect(x=segment[0] * CELL_SIZE, y=segment[1] * CELL_SIZE, width=CELL_SIZE, height=CELL_SIZE, paint=ft.Paint(color=color))
+                cv.Rect(x=segment[0] * cell_size, y=segment[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=color))
             )
         
-        score_text.value = f"Очки: {score}"
-        score_text.color = ft.Colors.WHITE if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.BLACK
+        if page.appbar and len(page.appbar.actions) > 0:
+            page.appbar.actions[0].text = f"Очки: {score}"
+            
         page.update()
 
     def change_direction(dx, dy):
         nonlocal direction
         if is_game_over: return
-        
         if abs(dx) > abs(dy):
             if dx > 0 and direction != (-1, 0): direction = (1, 0)
             elif dx < 0 and direction != (1, 0): direction = (-1, 0)
@@ -148,7 +167,7 @@ def main(page: ft.Page):
         elif e.key == "Arrow Right" or e.key == "D": change_direction(1, 0)
 
     async def game_loop():
-        nonlocal snake, food, score, is_game_over
+        nonlocal score, is_game_over
         while not is_game_over:
             await asyncio.sleep(0.15) 
             
@@ -163,52 +182,99 @@ def main(page: ft.Page):
             
             if new_head == food:
                 score += 1
-                food = get_new_food()
+                generate_food()
             else:
                 snake.pop()
             
             draw()
 
-        game_over_text.visible = True
+        def restart(e):
+            dialog.open = False
+            page.update()
+            show_game()
+
+        def to_menu(e):
+            dialog.open = False
+            page.update()
+            show_menu()
+
+        dialog = ft.AlertDialog(
+            title=ft.Text("ИГРА ОКОНЧЕНА!", color=ft.Colors.RED, weight=ft.FontWeight.BOLD),
+            content=ft.Text(f"Твой счет: {score}", size=20),
+            actions=[
+                ft.TextButton("В меню", on_click=to_menu),
+                ft.FilledButton("Заново", on_click=restart)
+            ]
+        )
+        page.overlay.append(dialog)
+        dialog.open = True
         page.update()
 
-    def start_game():
-        nonlocal snake, direction, score, is_game_over, food, game_task
+    def show_game():
+        nonlocal canvas, cell_size
         
-        snake = [(7, 7), (7, 8), (7, 9)]
-        direction = (0, -1)
-        score = 0
-        is_game_over = False
-        food = get_new_food()
-        game_over_text.visible = False
+        reset_game_state()
+        cell_size, canvas_size = calculate_canvas_size()
+        
+        canvas.width = canvas_size
+        canvas.height = canvas_size
+        
+        canvas_container.bgcolor = ft.Colors.BLACK if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.WHITE
         
         page.controls.clear()
         
-        # Обновляем цвет фона внутри рамки
-        canvas_container.bgcolor = ft.Colors.BLACK if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.WHITE
-        
-        gesture_detector = ft.GestureDetector(content=canvas, on_pan_update=on_pan_update)
-        back_btn = ft.TextButton("В меню", on_click=lambda _: show_menu())
-        
-        page.add(
-            ft.Column(
-                [
-                    ft.Row([score_text, back_btn], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, width=CANVAS_SIZE + 10),
-                    canvas_container, 
-                    game_over_text,
-                    ft.FilledButton("Играть снова", on_click=lambda _: start_game(), visible=False)
-                ],
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=20
-            )
+        page.appbar = ft.AppBar(
+            leading=ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=show_menu),
+            leading_width=40,
+            title=ft.Text("Змейка"),
+            center_title=True,
+            bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+            actions=[ft.Text(f"Очки: 0", size=18, weight=ft.FontWeight.BOLD, margin=ft.margin.only(right=20))],
         )
         
+        gesture_detector = ft.GestureDetector(content=canvas, on_pan_update=on_pan_update)
+        
+        # 🎮 БЛОК ЭКРАННОГО УПРАВЛЕНИЯ (D-PAD)
+        btn_style = ft.ButtonStyle(
+            shape=ft.CircleBorder(),
+            bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+            padding=15,
+        )
+        
+        dpad = ft.Column(
+            [
+                ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_UP, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, -1)),
+                ft.Row(
+                    [
+                        ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_LEFT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(-1, 0)),
+                        ft.Container(width=20), # Отступ между кнопками
+                        ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_RIGHT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(1, 0))
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=0
+                ),
+                ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_DOWN, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, 1)),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=0 # Убираем отступы между строками крестовины
+        )
+        
+        # Собираем экран: Игра сверху, Управление снизу
+        game_ui = ft.Column(
+            [
+                ft.Container(content=gesture_detector, alignment=ft.alignment.center, expand=True),
+                ft.Container(content=dpad, margin=ft.margin.only(bottom=30, top=10))
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            expand=True
+        )
+        
+        page.add(game_ui)
         page.on_keyboard_event = on_keyboard
         draw()
         
         if game_task and not game_task.done():
             game_task.cancel()
-        
         game_task = page.run_task(game_loop)
 
     show_menu()
