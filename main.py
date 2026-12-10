@@ -36,7 +36,7 @@ def main(page: ft.Page):
     # ==========================================
     def open_settings(e):
         def close_settings(e):
-            nonlocal sound_enabled  # <-- Исправлено: теперь переменная сохраняется
+            nonlocal sound_enabled  # Сохраняем значение переключателя
             sound_enabled = sound_switch.value
             dialog.open = False
             page.update()
@@ -95,14 +95,13 @@ def main(page: ft.Page):
     
     canvas = cv.Canvas(width=CANVAS_SIZE, height=CANVAS_SIZE)
     
-    # 🎨 ОФОРМЛЕНИЕ ИГРОВОГО ПОЛЯ (Неоновая рамка)
+    # 🎨 ОФОРМЛЕНИЕ ИГРОВОГО ПОЛЯ (Исправлено на ft.Border.all)
     canvas_container = ft.Container(
         content=canvas,
-        border=ft.border.all(3, ft.Colors.GREEN_400), # Толстая зеленая рамка
-        border_radius=10,                             # Скругленные углы
-        padding=5,                                    # Отступ от рамки до игры
+        border=ft.Border.all(3, ft.Colors.GREEN_400), 
+        border_radius=10,                             
+        padding=5,                                    
         bgcolor=ft.Colors.BLACK,
-        # Эффект свечения (тень)
         shadow=ft.BoxShadow(
             spread_radius=1,
             blur_radius=10,
@@ -185,7 +184,7 @@ def main(page: ft.Page):
         
         page.controls.clear()
         
-        # Обновляем цвет фона внутри рамки в зависимости от темы
+        # Обновляем цвет фона внутри рамки
         canvas_container.bgcolor = ft.Colors.BLACK if page.theme_mode == ft.ThemeMode.DARK else ft.Colors.WHITE
         
         gesture_detector = ft.GestureDetector(content=canvas, on_pan_update=on_pan_update)
@@ -195,7 +194,7 @@ def main(page: ft.Page):
             ft.Column(
                 [
                     ft.Row([score_text, back_btn], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, width=CANVAS_SIZE + 10),
-                    canvas_container, # Используем наш красивый контейнер
+                    canvas_container, 
                     game_over_text,
                     ft.FilledButton("Играть снова", on_click=lambda _: start_game(), visible=False)
                 ],
