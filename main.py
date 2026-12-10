@@ -83,7 +83,6 @@ def main(page: ft.Page):
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             expand=True
         )
-        # ИСПРАВЛЕНО: ft.alignment.center -> ft.Alignment.CENTER
         page.add(ft.Container(content=settings_ui, alignment=ft.Alignment.CENTER))
         page.update()
 
@@ -109,7 +108,6 @@ def main(page: ft.Page):
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         )
         
-        # ИСПРАВЛЕНО: ft.alignment.center -> ft.Alignment.CENTER
         page.add(ft.Container(content=menu_ui, alignment=ft.Alignment.CENTER, expand=True))
         page.update()
 
@@ -209,7 +207,8 @@ def main(page: ft.Page):
         page.update()
 
     def show_game():
-        nonlocal canvas, cell_size
+        # ИСПРАВЛЕНО: добавили game_task в nonlocal
+        nonlocal canvas, cell_size, game_task
         
         reset_game_state()
         cell_size, canvas_size = calculate_canvas_size()
@@ -227,14 +226,12 @@ def main(page: ft.Page):
             title=ft.Text("Змейка"),
             center_title=True,
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
-            # ИСПРАВЛЕНО: ft.margin.only -> ft.Margin.only
             actions=[ft.Text(f"Очки: 0", size=18, weight=ft.FontWeight.BOLD, margin=ft.Margin.only(right=20))],
         )
         
         gesture_detector = ft.GestureDetector(content=canvas, on_pan_update=on_pan_update)
         
         # 🎮 БЛОК ЭКРАННОГО УПРАВЛЕНИЯ (D-PAD)
-        # Используем RoundedRectangleBorder для совместимости
         btn_style = ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=50),
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
@@ -261,9 +258,7 @@ def main(page: ft.Page):
         
         game_ui = ft.Column(
             [
-                # ИСПРАВЛЕНО: ft.alignment.center -> ft.Alignment.CENTER
                 ft.Container(content=gesture_detector, alignment=ft.Alignment.CENTER, expand=True),
-                # ИСПРАВЛЕНО: ft.margin.only -> ft.Margin.only
                 ft.Container(content=dpad, margin=ft.Margin.only(bottom=30, top=10))
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
