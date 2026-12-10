@@ -8,7 +8,8 @@ GRID_SIZE = 15       # Количество клеток
 
 def main(page: ft.Page):
     page.title = "Змейка"
-    page.padding = 0
+    # Безопасные отступы, чтобы ничего не налезало на статус-бар
+    page.padding = 10 
     
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = ft.Colors.BLACK
@@ -43,8 +44,9 @@ def main(page: ft.Page):
 
     # --- АДАПТИВНЫЙ РАЗМЕР ПОЛЯ ---
     def calculate_canvas_size():
+        # Отнимаем место под AppBar (60), панель управления (220) и отступы (40)
         available_width = (page.width or 400) - 40
-        available_height = (page.height or 800) - 60 - 250
+        available_height = (page.height or 800) - 60 - 220
         
         min_side = min(available_width, available_height)
         calculated_cell = max(10, int(min_side // GRID_SIZE))
@@ -55,7 +57,6 @@ def main(page: ft.Page):
     # ==========================================
     def show_settings(e=None):
         page.controls.clear()
-        page.appbar = None
         
         def toggle_sound(e):
             nonlocal sound_enabled
@@ -70,20 +71,38 @@ def main(page: ft.Page):
                 page.bgcolor = ft.Colors.BLACK
             show_settings() 
 
+        # Верхняя панель для красоты и правильного заголовка
+        page.appbar = ft.AppBar(
+            title=ft.Text("Настройки", weight=ft.FontWeight.BOLD),
+            center_title=True,
+            bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+        )
+
+        # Группируем переключатели в контейнер фиксированной ширины, чтобы они стояли ровно
+        switches_container = ft.Container(
+            content=ft.Column(
+                [
+                    ft.Switch(label="Звуковые эффекты (заглушка)", value=sound_enabled, on_change=toggle_sound),
+                    ft.Switch(label="Темная тема", value=(page.theme_mode == ft.ThemeMode.DARK), on_change=toggle_theme),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.START, # Выравниваем текст по левому краю
+            ),
+            width=300, # Фиксированная ширина для ровного вида
+            padding=ft.Padding.symmetric(horizontal=20),
+        )
+
         settings_ui = ft.Column(
             [
-                ft.Text("Настройки", size=40, weight=ft.FontWeight.BOLD),
                 ft.Container(height=20),
-                ft.Switch(label="Звуковые эффекты (заглушка)", value=sound_enabled, on_change=toggle_sound),
-                ft.Switch(label="Темная тема", value=(page.theme_mode == ft.ThemeMode.DARK), on_change=toggle_theme),
+                switches_container,
                 ft.Container(height=40),
                 ft.FilledButton("Назад в меню", on_click=show_menu, width=200, height=50)
             ],
-            alignment=ft.MainAxisAlignment.CENTER,
+            alignment=ft.MainAxisAlignment.START,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            expand=True
         )
-        page.add(ft.Container(content=settings_ui, alignment=ft.Alignment.CENTER))
+        
+        page.add(ft.Container(content=settings_ui, alignment=ft.Alignment.TOP_CENTER, expand=True))
         page.update()
 
     # ==========================================
@@ -116,6 +135,7 @@ def main(page: ft.Page):
     # ==========================================
     canvas = cv.Canvas(width=100, height=100) 
     
+    # Возвращаем красивую рамку!
     canvas_container = ft.Container(
         content=canvas,
         border=ft.Border.all(3, ft.Colors.GREEN_400),
@@ -207,7 +227,6 @@ def main(page: ft.Page):
         page.update()
 
     def show_game():
-        # ИСПРАВЛЕНО: добавили game_task в nonlocal
         nonlocal canvas, cell_size, game_task
         
         reset_game_state()
@@ -229,37 +248,39 @@ def main(page: ft.Page):
             actions=[ft.Text(f"Очки: 0", size=18, weight=ft.FontWeight.BOLD, margin=ft.Margin.only(right=20))],
         )
         
-        gesture_detector = ft.GestureDetector(content=canvas, on_pan_update=on_pan_update)
+        gesture_detector = ft.GestureDetector(content=canvas_container, on_pan_update=on_pan_update)
         
-        # 🎮 БЛОК ЭКРАННОГО УПРАВЛЕНИЯ (D-PAD)
+        # 🎮 БЛОК ЭКРАННОГО УПРАВЛЕНИЯ (Идеально ровная крестовина)
         btn_style = ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=50),
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
             padding=15,
         )
         
+        # Оборачиваем каждую кнопку в Row с центрированием, чтобы ничего не съезжало
         dpad = ft.Column(
             [
-                ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_UP, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, -1)),
+                ft.Row([ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_UP, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, -1))], alignment=ft.MainAxisAlignment.CENTER),
                 ft.Row(
                     [
                         ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_LEFT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(-1, 0)),
-                        ft.Container(width=20),
+                        ft.Container(width=60), # Отступ-пустышка между кнопками
                         ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_RIGHT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(1, 0))
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
                     spacing=0
                 ),
-                ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_DOWN, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, 1)),
+                ft.Row([ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_DOWN, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, 1))], alignment=ft.MainAxisAlignment.CENTER),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=0
         )
         
         game_ui = ft.Column(
             [
                 ft.Container(content=gesture_detector, alignment=ft.Alignment.CENTER, expand=True),
-                ft.Container(content=dpad, margin=ft.Margin.only(bottom=30, top=10))
+                ft.Container(content=dpad, margin=ft.Margin.only(bottom=10, top=10))
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             expand=True
