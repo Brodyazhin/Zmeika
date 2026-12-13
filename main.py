@@ -8,14 +8,13 @@ GRID_SIZE = 15       # Количество клеток
 
 def main(page: ft.Page):
     page.title = "Змейка"
-    # Безопасные отступы, чтобы ничего не налезало на статус-бар
     page.padding = 10 
     
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = ft.Colors.BLACK
     sound_enabled = True
 
-    # --- СОСТОЯНИЕ ИГРЫ ---
+    # --- СОСТОЯНИЕ ИГРЫ (И СКИНЫ) ---
     snake = []
     direction = (1, 0) 
     score = 0
@@ -23,6 +22,25 @@ def main(page: ft.Page):
     food = (0, 0)
     game_task = None
     cell_size = 20 
+
+    # Настройки скинов по умолчанию
+    snake_color_pair = (ft.Colors.GREEN_400, ft.Colors.GREEN) # (Голова, Тело)
+    food_color = ft.Colors.RED
+
+    # Доступные палитры
+    snake_skins = {
+        "Зеленый": (ft.Colors.GREEN_400, ft.Colors.GREEN),
+        "Красный": (ft.Colors.RED_400, ft.Colors.RED),
+        "Желтый": (ft.Colors.YELLOW_400, ft.Colors.YELLOW),
+        "Оранжевый": (ft.Colors.ORANGE_400, ft.Colors.ORANGE),
+    }
+    
+    food_skins = {
+        "Красный": ft.Colors.RED,
+        "Зеленый": ft.Colors.GREEN,
+        "Желтый": ft.Colors.YELLOW,
+        "Оранжевый": ft.Colors.ORANGE,
+    }
 
     def reset_game_state():
         nonlocal snake, direction, score, is_game_over, food
@@ -42,18 +60,15 @@ def main(page: ft.Page):
                 food = new_food
                 break
 
-    # --- АДАПТИВНЫЙ РАЗМЕР ПОЛЯ ---
     def calculate_canvas_size():
-        # Отнимаем место под AppBar (60), панель управления (220) и отступы (40)
         available_width = (page.width or 400) - 40
         available_height = (page.height or 800) - 60 - 220
-        
         min_side = min(available_width, available_height)
         calculated_cell = max(10, int(min_side // GRID_SIZE))
         return calculated_cell, calculated_cell * GRID_SIZE
 
     # ==========================================
-    # ЭКРАН НАСТРОЕК
+    # ЭКРАН НАСТРОЕК (ЗВУК/ТЕМА)
     # ==========================================
     def show_settings(e=None):
         page.controls.clear()
@@ -71,23 +86,22 @@ def main(page: ft.Page):
                 page.bgcolor = ft.Colors.BLACK
             show_settings() 
 
-        # Верхняя панель для красоты и правильного заголовка
         page.appbar = ft.AppBar(
             title=ft.Text("Настройки", weight=ft.FontWeight.BOLD),
             center_title=True,
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+            leading=ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=show_menu)
         )
 
-        # Группируем переключатели в контейнер фиксированной ширины, чтобы они стояли ровно
         switches_container = ft.Container(
             content=ft.Column(
                 [
                     ft.Switch(label="Звуковые эффекты (заглушка)", value=sound_enabled, on_change=toggle_sound),
                     ft.Switch(label="Темная тема", value=(page.theme_mode == ft.ThemeMode.DARK), on_change=toggle_theme),
                 ],
-                horizontal_alignment=ft.CrossAxisAlignment.START, # Выравниваем текст по левому краю
+                horizontal_alignment=ft.CrossAxisAlignment.START,
             ),
-            width=300, # Фиксированная ширина для ровного вида
+            width=300, 
             padding=ft.Padding.symmetric(horizontal=20),
         )
 
@@ -106,6 +120,73 @@ def main(page: ft.Page):
         page.update()
 
     # ==========================================
+    # ЭКРАН СКИНОВ
+    # ==========================================
+    def show_skins(e=None):
+        page.controls.clear()
+        
+        def change_snake_color(color_name):
+            nonlocal snake_color_pair
+            snake_color_pair = snake_skins[color_name]
+            show_skins() # Обновляем экран для отображения рамки выбора
+
+        def change_food_color(color_name):
+            nonlocal food_color
+            food_color = food_skins[color_name]
+            show_skins()
+
+        # Функция для генерации кнопок-кружочков
+        def make_color_picker(options_dict, current_color, on_click_action):
+            row_controls = []
+            for name, colors in options_dict.items():
+                # Если это змейка, colors - это кортеж (голова, тело), берем цвет тела для кружочка
+                display_color = colors[1] if isinstance(colors, tuple) else colors
+                is_selected = current_color == colors
+                
+                # Красивая обводка для выбранного цвета
+                border = ft.Border.all(4, ft.Colors.WHITE) if is_selected else ft.Border.all(1, ft.Colors.GREY_500)
+                
+                btn = ft.Container(
+                    width=45, height=45,
+                    bgcolor=display_color,
+                    border_radius=25,
+                    border=border,
+                    on_click=lambda e, n=name: on_click_action(n),
+                    tooltip=name,
+                    # Анимация при нажатии
+                    animate_scale=ft.Animation(100, ft.AnimationCurve.EASE_IN_OUT),
+                )
+                row_controls.append(btn)
+            return ft.Row(row_controls, alignment=ft.MainAxisAlignment.CENTER, spacing=15)
+
+        page.appbar = ft.AppBar(
+            title=ft.Text("Скины", weight=ft.FontWeight.BOLD),
+            center_title=True,
+            bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+            leading=ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=show_menu)
+        )
+
+        skins_ui = ft.Column(
+            [
+                ft.Container(height=20),
+                ft.Text("Цвет змейки:", size=20, weight=ft.FontWeight.BOLD),
+                make_color_picker(snake_skins, snake_color_pair, change_snake_color),
+                
+                ft.Container(height=40),
+                ft.Text("Цвет еды:", size=20, weight=ft.FontWeight.BOLD),
+                make_color_picker(food_skins, food_color, change_food_color),
+                
+                ft.Container(height=60),
+                ft.FilledButton("Назад в меню", on_click=show_menu, width=200, height=50)
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            alignment=ft.MainAxisAlignment.START,
+        )
+        
+        page.add(skins_ui)
+        page.update()
+
+    # ==========================================
     # ГЛАВНОЕ МЕНЮ
     # ==========================================
     def show_menu(e=None):
@@ -121,6 +202,7 @@ def main(page: ft.Page):
                 ft.Text("ЗМЕЙКА", size=60, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN, style=ft.TextStyle(letter_spacing=5)),
                 ft.Container(height=30),
                 ft.FilledButton("Играть", on_click=lambda _: show_game(), width=220, height=60, style=ft.ButtonStyle(text_style=ft.TextStyle(size=20))),
+                ft.OutlinedButton("Скины", on_click=show_skins, width=220, height=60),
                 ft.OutlinedButton("Настройки", on_click=show_settings, width=220, height=60),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
@@ -135,7 +217,6 @@ def main(page: ft.Page):
     # ==========================================
     canvas = cv.Canvas(width=100, height=100) 
     
-    # Возвращаем красивую рамку!
     canvas_container = ft.Container(
         content=canvas,
         border=ft.Border.all(3, ft.Colors.GREEN_400),
@@ -148,11 +229,15 @@ def main(page: ft.Page):
     def draw():
         canvas.shapes.clear() 
         
+        # Рисуем еду (используем выбранный цвет)
         canvas.shapes.append(
-            cv.Rect(x=food[0] * cell_size, y=food[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=ft.Colors.RED))
+            cv.Rect(x=food[0] * cell_size, y=food[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=food_color))
         )
+        
+        # Рисуем змейку (используем выбранную пару цветов)
+        head_color, body_color = snake_color_pair
         for i, segment in enumerate(snake):
-            color = ft.Colors.GREEN_400 if i == 0 else ft.Colors.GREEN
+            color = head_color if i == 0 else body_color
             canvas.shapes.append(
                 cv.Rect(x=segment[0] * cell_size, y=segment[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=color))
             )
@@ -250,21 +335,19 @@ def main(page: ft.Page):
         
         gesture_detector = ft.GestureDetector(content=canvas_container, on_pan_update=on_pan_update)
         
-        # 🎮 БЛОК ЭКРАННОГО УПРАВЛЕНИЯ (Идеально ровная крестовина)
         btn_style = ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=50),
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
             padding=15,
         )
         
-        # Оборачиваем каждую кнопку в Row с центрированием, чтобы ничего не съезжало
         dpad = ft.Column(
             [
                 ft.Row([ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_UP, icon_size=40, style=btn_style, on_click=lambda _: change_direction(0, -1))], alignment=ft.MainAxisAlignment.CENTER),
                 ft.Row(
                     [
                         ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_LEFT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(-1, 0)),
-                        ft.Container(width=60), # Отступ-пустышка между кнопками
+                        ft.Container(width=60), 
                         ft.IconButton(icon=ft.Icons.KEYBOARD_ARROW_RIGHT, icon_size=40, style=btn_style, on_click=lambda _: change_direction(1, 0))
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
