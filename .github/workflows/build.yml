@@ -12,100 +12,98 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Generate temporary icon (if not provided)
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate App Icon
         run: |
-          if [ ! -f assets/icon.png ]; then
-            python - << 'EOF'
-          import os, struct, zlib
+          python -m pip install --upgrade pip
+          pip install pillow
+          python - << 'EOF'
+          import os
+          from PIL import Image, ImageDraw
 
           os.makedirs("assets", exist_ok=True)
-          W = H = 1024
 
-          bg = bytes([13, 18, 15, 255])          # Тёмный фон
-          neon = bytes([76, 175, 80, 255])       # Неоновая рамка
-          snake_body = bytes([67, 160, 71, 255]) # Тело змейки
-          snake_head = bytes([129, 199, 132, 255]) # Голова змейки
-          eye = bytes([255, 255, 255, 255])
-          pupil = bytes([20, 20, 20, 255])
-          apple_red = bytes([244, 67, 54, 255])
-          leaf = bytes([139, 195, 74, 255])
-          stem = bytes([109, 76, 65, 255])
+          # Рисуем в 2x размере (2048x2048), потом уменьшим до 1024x1024 для сглаживания
+          S = 2048
+          img = Image.new("RGBA", (S, S), (13, 19, 14, 255))
+          draw = ImageDraw.Draw(img)
 
-          rows = [bytearray(bg * W) for _ in range(H)]
+          # Неоновая рамка со скруглёнными углами
+          pad = 120
+          border_w = 48
+          draw.rounded_rectangle(
+              [pad, pad, S - pad, S - pad],
+              radius=180,
+              outline=(76, 175, 80, 255),
+              width=border_w
+          )
 
-          def fill_rect(x0, y0, x1, y1, color):
-              x0, x1 = max(0, int(x0)), min(W, int(x1))
-              y0, y1 = max(0, int(y0)), min(H, int(y1))
-              if x1 <= x0 or y1 <= y0: return
-              seg = color * (x1 - x0)
-              for y in range(y0, y1):
-                  rows[y][x0*4:x1*4] = seg
+          # Внутренняя лёгкая подсветка рамки
+          draw.rounded_rectangle(
+              [pad + border_w, pad + border_w, S - pad - border_w, S - pad - border_w],
+              radius=140,
+              outline=(76, 175, 80, 80),
+              width=12
+          )
 
-          def fill_circle(cx, cy, r, color):
-              r2 = r * r
-              x0, x1 = max(0, int(cx - r)), min(W, int(cx + r + 1))
-              y0, y1 = max(0, int(cy - r)), min(H, int(cy + r + 1))
-              for y in range(y0, y1):
-                  dy = y - cy
-                  if abs(dy) > r: continue
-                  dx = int((r2 - dy*dy) ** 0.5)
-                  ax0, ax1 = max(0, cx - dx), min(W, cx + dx + 1)
-                  if ax1 > ax0:
-                      rows[y][ax0*4:ax1*4] = color * (ax1 - ax0)
+          # Змейка (изогнутая, из скруглённых сегментов)
+          seg = 170
+          gap = 14
+          # Координаты центров сегментов (S-кривая)
+          centers = [
+              (520, 1340), (660, 1340), (800, 1340),
+              (800, 1180), (800, 1020),
+              (940, 1020), (1080, 1020), (1220, 1020)
+          ]
 
-          # Неоновая рамка по периметру
-          fill_rect(120, 64, 904, 92, neon)
-          fill_rect(120, 932, 904, 960, neon)
-          fill_rect(64, 120, 92, 904, neon)
-          fill_rect(932, 120, 960, 904, neon)
-          fill_rect(92, 92, 160, 160, neon)
-          fill_rect(864, 92, 932, 160, neon)
-          fill_rect(92, 864, 160, 932, neon)
-          fill_rect(864, 864, 932, 932, neon)
+          # Тело
+          for cx, cy in centers[:-1]:
+              r = seg // 2 - gap // 2
+              draw.rounded_rectangle(
+                  [cx - r, cy - r, cx + r, cy + r],
+                  radius=36,
+                  fill=(67, 160, 71, 255)
+              )
 
-          # Змейка (сетка 5x5)
-          grid_start = 212
-          cell = 120
-          gap = 12
-          block = cell - gap
-          snake_cells = [(1,3), (2,3), (3,3), (3,2), (3,1)]
-          for i, (cx, cy) in enumerate(snake_cells):
-              x0 = grid_start + cx * cell + gap//2
-              y0 = grid_start + cy * cell + gap//2
-              col = snake_head if i == len(snake_cells) - 1 else snake_body
-              fill_rect(x0, y0, x0 + block, y0 + block, col)
+          # Голова (последний сегмент)
+          hx, hy = centers[-1]
+          r = seg // 2
+          draw.rounded_rectangle(
+              [hx - r, hy - r, hx + r, hy + r],
+              radius=44,
+              fill=(129, 199, 132, 255)
+          )
+          # Глаза
+          eye_r = 24
+          draw.ellipse([hx - 44, hy - 44, hx - 44 + eye_r*2, hy - 44 + eye_r*2], fill=(255, 255, 255, 255))
+          draw.ellipse([hx + 12, hy - 44, hx + 12 + eye_r*2, hy - 44 + eye_r*2], fill=(255, 255, 255, 255))
+          # Зрачки (смотрят вправо)
+          draw.ellipse([hx - 24, hy - 32, hx - 24 + 18, hy - 32 + 18], fill=(20, 20, 20, 255))
+          draw.ellipse([hx + 26, hy - 32, hx + 26 + 18, hy - 32 + 18], fill=(20, 20, 20, 255))
 
-          # Глаза на голове
-          hx = grid_start + 3 * cell + gap//2
-          hy = grid_start + 1 * cell + gap//2
-          fill_rect(hx + 18, hy + 24, hx + 42, hy + 48, eye)
-          fill_rect(hx + block - 42, hy + 24, hx + block - 18, hy + 48, eye)
-          fill_rect(hx + 24, hy + 32, hx + 36, hy + 44, pupil)
-          fill_rect(hx + block - 36, hy + 32, hx + block - 24, hy + 44, pupil)
+          # Яблоко в верхней части
+          ax, ay = 760, 720
+          ar = 135
+          # Две дольки + низ
+          draw.ellipse([ax - ar, ay - ar*0.8, ax, ay + ar*0.4], fill=(244, 67, 54, 255))
+          draw.ellipse([ax, ay - ar*0.8, ax + ar, ay + ar*0.4], fill=(244, 67, 54, 255))
+          draw.ellipse([ax - ar*0.85, ay - ar*0.2, ax + ar*0.85, ay + ar*1.05], fill=(244, 67, 54, 255))
+          # Блик
+          draw.ellipse([ax - 85, ay - 65, ax - 35, ay - 20], fill=(255, 180, 180, 180))
+          # Черенок
+          draw.rounded_rectangle([ax - 10, ay - ar*1.3, ax + 10, ay - ar*0.5], radius=8, fill=(109, 76, 65, 255))
+          # Листик
+          draw.ellipse([ax + 15, ay - ar*1.35, ax + 115, ay - ar*0.85], fill=(139, 195, 74, 255))
 
-          # Яблоко в клетке (1,1)
-          ax = grid_start + 1 * cell + cell // 2
-          ay = grid_start + 1 * cell + cell // 2 + 6
-          fill_circle(ax - 16, ay, 42, apple_red)
-          fill_circle(ax + 16, ay, 42, apple_red)
-          fill_circle(ax, ay + 18, 44, apple_red)
-          fill_rect(ax - 5, ay - 62, ax + 5, ay - 25, stem)
-          fill_circle(ax + 22, ay - 52, 20, leaf)
-
-          # Сохранение в PNG
-          def chunk(tag, data):
-              return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
-
-          raw = b"".join(b"\x00" + bytes(r) for r in rows)
-          ihdr = struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)
-          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
-          with open("assets/icon.png", "wb") as f:
-              f.write(png)
-          print("Temporary icon generated: assets/icon.png")
+          # Уменьшаем до 1024x1024 с высоким качеством
+          img_small = img.resize((1024, 1024), Image.LANCZOS)
+          img_small.save("assets/icon.png")
+          print("Иконка успешно создана: assets/icon.png")
           EOF
-          else
-            echo "Custom assets/icon.png found, using it."
-          fi
 
       - name: Build APK
         id: build
