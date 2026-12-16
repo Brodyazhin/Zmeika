@@ -14,7 +14,7 @@ def main(page: ft.Page):
     page.bgcolor = ft.Colors.BLACK
     sound_enabled = True
 
-    # --- СОСТОЯНИЕ ИГРЫ (И СКИНЫ) ---
+    # --- СОСТОЯНИЕ ИГРЫ ---
     snake = []
     direction = (1, 0) 
     score = 0
@@ -24,10 +24,9 @@ def main(page: ft.Page):
     cell_size = 20 
 
     # Настройки скинов по умолчанию
-    snake_color_pair = (ft.Colors.GREEN_400, ft.Colors.GREEN) # (Голова, Тело)
+    snake_color_pair = (ft.Colors.GREEN_400, ft.Colors.GREEN)
     food_color = ft.Colors.RED
 
-    # Доступные палитры
     snake_skins = {
         "Зеленый": (ft.Colors.GREEN_400, ft.Colors.GREEN),
         "Красный": (ft.Colors.RED_400, ft.Colors.RED),
@@ -41,6 +40,10 @@ def main(page: ft.Page):
         "Желтый": ft.Colors.YELLOW,
         "Оранжевый": ft.Colors.ORANGE,
     }
+
+    # Элементы отображения счёта и яблока в AppBar
+    score_icon = ft.Icon(icon=ft.Icons.APPLE, color=food_color, size=20)
+    score_text = ft.Text("Очки: 0", size=18, weight=ft.FontWeight.BOLD)
 
     def reset_game_state():
         nonlocal snake, direction, score, is_game_over, food
@@ -68,7 +71,46 @@ def main(page: ft.Page):
         return calculated_cell, calculated_cell * GRID_SIZE
 
     # ==========================================
-    # ЭКРАН НАСТРОЕК (ЗВУК/ТЕМА)
+    # ОТРИСОВКА ЯБЛОКА НА ХОЛСТЕ
+    # ==========================================
+    def draw_apple(fx, fy, s):
+        # Верхние дольки яблока (2 круга)
+        canvas.shapes.append(
+            cv.Circle(x=fx + s * 0.36, y=fy + s * 0.44, radius=s * 0.25, paint=ft.Paint(color=food_color))
+        )
+        canvas.shapes.append(
+            cv.Circle(x=fx + s * 0.64, y=fy + s * 0.44, radius=s * 0.25, paint=ft.Paint(color=food_color))
+        )
+        # Нижняя часть яблока
+        canvas.shapes.append(
+            cv.Circle(x=fx + s * 0.50, y=fy + s * 0.60, radius=s * 0.26, paint=ft.Paint(color=food_color))
+        )
+        # Черенок
+        canvas.shapes.append(
+            cv.Line(
+                x1=fx + s * 0.50, y1=fy + s * 0.28,
+                x2=fx + s * 0.54, y2=fy + s * 0.08,
+                paint=ft.Paint(color=ft.Colors.BROWN, stroke_width=max(2, s * 0.08))
+            )
+        )
+        # Зелёный листик
+        canvas.shapes.append(
+            cv.Oval(
+                x=fx + s * 0.55, y=fy + s * 0.08,
+                width=s * 0.24, height=s * 0.13,
+                paint=ft.Paint(color=ft.Colors.GREEN)
+            )
+        )
+        # Блик для объёма
+        canvas.shapes.append(
+            cv.Circle(
+                x=fx + s * 0.34, y=fy + s * 0.40, radius=s * 0.05,
+                paint=ft.Paint(color=ft.Colors.with_opacity(0.45, ft.Colors.WHITE))
+            )
+        )
+
+    # ==========================================
+    # ЭКРАН НАСТРОЕК
     # ==========================================
     def show_settings(e=None):
         page.controls.clear()
@@ -120,7 +162,7 @@ def main(page: ft.Page):
         page.update()
 
     # ==========================================
-    # ЭКРАН СКИНОВ
+    # ЭКРАН СКИНОВ (с иконками яблока)
     # ==========================================
     def show_skins(e=None):
         page.controls.clear()
@@ -128,33 +170,39 @@ def main(page: ft.Page):
         def change_snake_color(color_name):
             nonlocal snake_color_pair
             snake_color_pair = snake_skins[color_name]
-            show_skins() # Обновляем экран для отображения рамки выбора
+            show_skins()
 
         def change_food_color(color_name):
             nonlocal food_color
             food_color = food_skins[color_name]
+            score_icon.color = food_color  # Обновляем цвет яблока в счёте
             show_skins()
 
-        # Функция для генерации кнопок-кружочков
-        def make_color_picker(options_dict, current_color, on_click_action):
+        def make_color_picker(options_dict, current_color, on_click_action, is_food=False):
             row_controls = []
             for name, colors in options_dict.items():
-                # Если это змейка, colors - это кортеж (голова, тело), берем цвет тела для кружочка
                 display_color = colors[1] if isinstance(colors, tuple) else colors
                 is_selected = current_color == colors
                 
-                # Красивая обводка для выбранного цвета
                 border = ft.Border.all(4, ft.Colors.WHITE) if is_selected else ft.Border.all(1, ft.Colors.GREY_500)
                 
+                # Если это еда — показываем иконку яблока нужного цвета, иначе цветной кружок
+                if is_food:
+                    inner_content = ft.Icon(icon=ft.Icons.APPLE, color=display_color, size=34)
+                    bg = ft.Colors.with_opacity(0.15, display_color)
+                else:
+                    inner_content = None
+                    bg = display_color
+
                 btn = ft.Container(
-                    width=45, height=45,
-                    bgcolor=display_color,
+                    width=50, height=50,
+                    content=inner_content,
+                    alignment=ft.Alignment.CENTER,
+                    bgcolor=bg,
                     border_radius=25,
                     border=border,
                     on_click=lambda e, n=name: on_click_action(n),
                     tooltip=name,
-                    # Анимация при нажатии
-                    animate_scale=ft.Animation(100, ft.AnimationCurve.EASE_IN_OUT),
                 )
                 row_controls.append(btn)
             return ft.Row(row_controls, alignment=ft.MainAxisAlignment.CENTER, spacing=15)
@@ -170,11 +218,11 @@ def main(page: ft.Page):
             [
                 ft.Container(height=20),
                 ft.Text("Цвет змейки:", size=20, weight=ft.FontWeight.BOLD),
-                make_color_picker(snake_skins, snake_color_pair, change_snake_color),
+                make_color_picker(snake_skins, snake_color_pair, change_snake_color, is_food=False),
                 
                 ft.Container(height=40),
-                ft.Text("Цвет еды:", size=20, weight=ft.FontWeight.BOLD),
-                make_color_picker(food_skins, food_color, change_food_color),
+                ft.Text("Цвет яблока (еды):", size=20, weight=ft.FontWeight.BOLD),
+                make_color_picker(food_skins, food_color, change_food_color, is_food=True),
                 
                 ft.Container(height=60),
                 ft.FilledButton("Назад в меню", on_click=show_menu, width=200, height=50)
@@ -229,12 +277,10 @@ def main(page: ft.Page):
     def draw():
         canvas.shapes.clear() 
         
-        # Рисуем еду (используем выбранный цвет)
-        canvas.shapes.append(
-            cv.Rect(x=food[0] * cell_size, y=food[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=food_color))
-        )
+        # Рисуем яблоко вместо квадрата!
+        draw_apple(food[0] * cell_size, food[1] * cell_size, cell_size)
         
-        # Рисуем змейку (используем выбранную пару цветов)
+        # Рисуем змейку
         head_color, body_color = snake_color_pair
         for i, segment in enumerate(snake):
             color = head_color if i == 0 else body_color
@@ -242,8 +288,9 @@ def main(page: ft.Page):
                 cv.Rect(x=segment[0] * cell_size, y=segment[1] * cell_size, width=cell_size, height=cell_size, paint=ft.Paint(color=color))
             )
         
-        if page.appbar and len(page.appbar.actions) > 0:
-            page.appbar.actions[0].text = f"Очки: {score}"
+        # Обновляем счёт и цвет иконки яблока в AppBar
+        score_icon.color = food_color
+        score_text.value = f"Очки: {score}"
             
         page.update()
 
@@ -324,13 +371,21 @@ def main(page: ft.Page):
         
         page.controls.clear()
         
+        score_icon.color = food_color
+        score_text.value = "Очки: 0"
+
         page.appbar = ft.AppBar(
             leading=ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=show_menu),
             leading_width=40,
             title=ft.Text("Змейка"),
             center_title=True,
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
-            actions=[ft.Text(f"Очки: 0", size=18, weight=ft.FontWeight.BOLD, margin=ft.Margin.only(right=20))],
+            actions=[
+                ft.Container(
+                    content=ft.Row([score_icon, score_text], spacing=5, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    margin=ft.Margin.only(right=20)
+                )
+            ],
         )
         
         gesture_detector = ft.GestureDetector(content=canvas_container, on_pan_update=on_pan_update)
